@@ -3,14 +3,22 @@
 Self-hosted wall calendar. The server reads ICS calendars (Google, Teams, Nextcloud, …) and shows them
 as a web page and as a grayscale PNG (1872×1404) for an e-ink display.
 
-- **Month** and **week** view; the week as an Outlook-style time grid or as a list; weekends can be hidden
+- **Month** and **week** view; the week as an Outlook-style time grid (with dashed half-hour lines) or as a list;
+  weekends can be hidden
 - Paging with ‹ › and "Heute" (today), calendar week number in the Monday cell
 - **Working days** "AT n" per month; vacation counts as a working day, public holidays (NRW, Germany) don't
-- Vacation ("Urlaub" or "Gleitzeit" in the title) and holidays highlighted pink, Teams meetings blue, all-day events gray
+- Vacation ("Urlaub" or "Gleitzeit" in the title, but not a withdrawn one with "Zurückn.") and holidays highlighted
+  pink, Teams meetings blue, all-day events gray; a calendar can bring its own color
 - Event time as start, start–end, or start with duration
 - Dark mode
 - Click an event for its time, location and description (plain text, links removed)
 - Calendars can be hidden and shown again from the "Kalender" menu
+- **Own recurring events** from a text file or the "+ Termin" form: every month on a day or working day
+  (e.g. "4th working day"), counted from the month's end, yearly or once; with color, location and description
+- **Phone:** compact month with a bar per event, the tapped week as a list below, starting at today;
+  can be added to the home screen as an app
+- For **Home Assistant**: today's events as a spoken sentence, a "day off?" switch, and all events as one feed
+  to subscribe to (e.g. for reminders); for a **Stream Deck**: the next events on keys
 - The page reloads by itself when the view changes (e.g. from a Stream Deck) and every 5 minutes
 
 The interface is in German.
@@ -24,6 +32,10 @@ The interface is in German.
 | Working week only | Week with weekend |
 |---|---|
 | ![Month view without weekends](docs/month-workweek.png) | ![Week list with weekend](docs/week-weekend.png) |
+
+| Event details | "+ Termin" form | Phone |
+|---|---|---|
+| ![Popup with time, location and description](docs/popup.png) | ![Form for own recurring events](docs/form.png) | ![Phone: month with week list](docs/phone.png) |
 
 E-ink PNG (`/image.png`, 1872×1404 grayscale):
 
@@ -103,6 +115,48 @@ with time, location and description. Recurring events come as single events.
   calendar trigger (e.g. 10 minutes before an event starts) can then send a notification, make an announcement, etc.
 - Android: subscribe with [ICSx⁵](https://icsx5.bitfire.at/); desktop: e.g. Thunderbird.
 
+The feed has no colors: Home Assistant and phone calendars give each subscribed calendar one color of their own.
+
+Remote Calendar fetches the feed only once a day. For reminders that is too rare, a new event would show up a day
+late. Turn off "Enable polling for changes" in the integration's system options and fetch every 15 minutes instead:
+
+```yaml
+alias: wallKalender aktualisieren
+triggers:
+  - trigger: time_pattern
+    minutes: /15
+actions:
+  - action: homeassistant.update_entity
+    target:
+      entity_id: calendar.wallkalender
+```
+
+A reminder 10 minutes before every event with a time, here as a push to the Home Assistant app:
+
+```yaml
+alias: Termin-Erinnerung
+mode: queued
+triggers:
+  - trigger: calendar
+    event: start
+    offset: "-0:10:0"
+    entity_id: calendar.wallkalender
+conditions:
+  - condition: template
+    value_template: "{{ not trigger.calendar_event.all_day }}"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "{{ trigger.calendar_event.summary }}"
+      message: "{{ as_timestamp(trigger.calendar_event.start) | timestamp_custom('%H:%M') }}, in 10 Minuten"
+      data:
+        ttl: 0          # Android delivers it right away instead of batching it
+        priority: high
+```
+
+Home Assistant's calendar trigger looks ahead in 15-minute steps, so an event added less than about half an hour
+before its reminder time may get no reminder.
+
 The client has to reach the server, so this works in your home network (or VPN) only. Outlook or Google can't subscribe,
 their servers would need to fetch the feed from the internet.
 
@@ -163,7 +217,17 @@ show up when you click the event. If the day doesn't exist in a month
 (the 31st in April, the 29th of February), the event is skipped. Lines that don't match are ignored.
 
 With `TERMINE` set, "+ Termin" in the menu opens a form to add a rule and lists the existing ones with ✕ to delete.
+Clicking one of these events on the page shows "Bearbeiten" (edit) in the popup, which opens the form filled in.
 The server rewrites the file then, so in Docker `./data` must be writable (no `:ro`).
+
+## Phone
+
+Below 700 px width the month becomes a compact grid with one bar per event; tap a week to list its events below,
+the list starts at today. The header gets shorter, the desktop view doesn't change.
+
+To get an app icon, use "Add to home screen" (or "Install app") in Chrome, Firefox, Samsung Internet or Edge:
+the page brings a name ("wallKalender"), an icon and opens without the address bar. DuckDuckGo ignores this and
+always names the shortcut after the host name and opens it as a normal tab.
 
 ## Google Calendar
 
