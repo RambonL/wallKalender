@@ -133,6 +133,9 @@ The file is read on every page load, so edits show up after a reload. Light mode
 
 All variables are listed at the top of `CSS` in `server.py`.
 
+A calendar can bring its own color: if the ICS file has `X-APPLE-CALENDAR-COLOR:#f9a825` (e.g. below
+`X-WR-CALNAME` in a file you write yourself), its events are tinted with it on the web page, like colored monthly events.
+
 ## Monthly events
 
 Events that repeat every month or year, or single dates, go into a text file, one rule per line.

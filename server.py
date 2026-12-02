@@ -179,6 +179,8 @@ def occurrences(first, last):
     """(Start, Ende, ganztägig, Titel, Kalendername) aller nicht abgesagten Termine, die first..last berühren."""
     for c in calendars():
         name = str(c.get("X-WR-CALNAME", ""))  # "Teams" bei teams.ics, färbt die Termine auf der Webseite
+        farbe = re.match(r"#[0-9a-f]{6}", str(c.get("X-APPLE-CALENDAR-COLOR", "")).lower())  # "#f9a825" oder mit Alpha "#f9a825ff"
+        name = farbe.group() if farbe else name  # wie die Farbe einer Regel aus TERMINE: tönt die Termine auf der Webseite
         for ev in recurring_ical_events.of(c).between(first, last + timedelta(days=1)):
             if str(ev.get("STATUS", "")).upper() == "CANCELLED":
                 continue

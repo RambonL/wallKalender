@@ -360,4 +360,12 @@ assert ics[("Rufbereitschaft", date(2026, 11, 13))].decoded("DTEND") == date(202
 assert not any(t in ("Abgesagt", "T9") for t, _ in ics)                                               # abgesagt, Teams aus
 uids = lambda f: [line for line in f.split(b"\r\n") if line.startswith(b"UID:")]
 assert len(set(uids(feed))) == len(uids(feed)) and uids(feed) == uids(server.ics_feed(date(2026, 11, 5)))
+
+# Kalenderfarbe aus X-APPLE-CALENDAR-COLOR (z. B. eigene japan.ics) tönt die Termine wie eine Regelfarbe; Unsinn wird ignoriert
+for farbe, cal in (("#F9A825ff", "#f9a825"), ('red" onclick="x', "Japan")):
+    server._cals = {"j": icalendar.Calendar.from_ical(f"BEGIN:VCALENDAR\nX-WR-CALNAME:Japan\nX-APPLE-CALENDAR-COLOR:{farbe}\n"
+        "BEGIN:VEVENT\nUID:j\nSUMMARY:Flug\nDTSTART;VALUE=DATE:20261205\nDTEND;VALUE=DATE:20261206\nEND:VEVENT\nEND:VCALENDAR\n")}
+    server.ICS_URLS, server.hidden = ["j"], set()
+    assert server.events(date(2026, 12, 5), date(2026, 12, 5))[date(2026, 12, 5)] == [(False, "", "Flug", cal)]
+assert 'data-farbe style="--c:#f9a825"' in server.html_items([(False, "", "Flug", "#f9a825")])
 print("ok")
