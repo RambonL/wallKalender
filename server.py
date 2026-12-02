@@ -11,6 +11,7 @@ GET|POST /zeit         Uhrzeit der Termine als Start, von–bis oder Start mit D
 GET|POST /raster       Woche als Outlook-Raster (Standard, Stunden senkrecht) oder als Liste
 GET|POST /dark         Dunkelmodus der Webseite an/aus (das E-Ink-Bild bleibt hell)
 GET /termin[/<n>]      nächster (n-ter) Termin mit Uhrzeit als kurzer Text, z. B. für eine Stream-Deck-Taste
+GET /heute, /morgen    Termine des Tages als ein Satz zum Vorlesen, z. B. Home Assistant → Alexa
 POST /termine          Termin aus dem Formular „+ Termin“ an die Datei TERMINE anhängen; /termine/weg löscht eine Zeile
 GET|POST /cal/<n>      Kalender n (1, 2, … wie in ICS_URLS) aus-/einblenden, auf der Webseite im Menü „Kalender“
 GET /state             Ansicht, Wochenende, Verschiebung, Zeitanzeige, Raster, Dunkel, aus-Kalender, Datum, Serverstart; fragt die Webseite alle 3 s ab
@@ -28,6 +29,7 @@ import re
 import textwrap
 import threading
 import time
+import unicodedata
 import urllib.request
 from urllib.parse import parse_qs
 from datetime import date, datetime, timedelta
@@ -329,6 +331,31 @@ def next_text(now, n=1):
     s, e, t = evs[n - 1]
     when = f"bis {e:%H:%M}" if s <= now else f"{s:%H:%M}" if s.date() == now.date() else f"{TAGE[s.weekday()]} {s:%H:%M}"
     return "\n".join([when] + textwrap.wrap(t, 10, max_lines=2, placeholder="…"))
+
+
+def vorlesbar(t):
+    """Titel für Sprachausgabe: ohne Emojis und <>&#, Leerraum zusammengefasst, ohne Schlusspunkt."""
+    t = "".join(" " if c in "<>&#" else c for c in t if unicodedata.category(c) not in ("So", "Sk", "Cf") and c != "\ufe0f")
+    return " ".join(t.split()).rstrip(". ")
+
+
+def heute_text(day, wann="Heute"):
+    """Termine eines Tages als kurzer Text zum Vorlesen (Home Assistant → Alexa) mit Verbindungswörtern: erst die mit
+    Uhrzeit, dann ganztägige samt Feiertag. Uhrzeit wie auf der Webseite (Schalter zeit: "09:30" oder "09:30 bis 09:45"),
+    bei Dauer nur Beginn."""
+    items = events(day, day).get(day, [])
+    timed = [(t.split(" · ")[0], vorlesbar(title)) for z, t, title, _ in items if z]
+    ganz = ", ".join(x for x in [feiertage(day.year).get(day, "")] + [vorlesbar(title) for z, _, title, _ in items if not z] if x)
+    if not timed:
+        return f"{wann} steht ganztägig an: {ganz}." if ganz else f"{wann} hast du keine Termine."
+    n = len(timed)
+    out = [f"{wann} hast du {'einen Termin' if n == 1 else f'{n} Termine'}."]
+    for i, (t, title) in enumerate(timed):
+        wo = f"von {t.replace('–', ' bis ')}" if "–" in t else f"um {t}"
+        out.append(f"{wo[0].upper() + wo[1:] if i == 0 else 'Danach ' + wo}: {title}.")
+    if ganz:
+        out.append(f"Außerdem ganztägig: {ganz}.")
+    return " ".join(out)
 
 
 def blocks(days):
@@ -974,6 +1001,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(page(today, "kal" in self.path).encode(), "text/html; charset=utf-8")
         elif path.split("/")[0] == "termin" and (path[7:] or "1").isdigit():  # nicht /next, das blättert weiter
             self.reply(next_text(datetime.now(TZ), int(path[7:] or 1)).encode(), "text/plain; charset=utf-8")
+        elif path in ("heute", "morgen"):
+            self.reply(heute_text(today + timedelta(days=int(path == "morgen")), path.capitalize()).encode(),
+                       "text/plain; charset=utf-8")
         elif path == "state":
             self.reply(state(today).encode(), "text/plain")
         elif path == "icon.png":
@@ -1025,7 +1055,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def log_message(self, fmt, *args):
-        if not self.path.startswith(("/state", "/termin")):  # Webseite alle 3 s, Stream Deck alle 15 s: nicht ins Log
+        if not self.path.startswith(("/state", "/termin", "/heute", "/morgen")):  # Webseite alle 3 s, Stream Deck alle 15 s: nicht ins Log
             super().log_message(fmt, *args)
 
 

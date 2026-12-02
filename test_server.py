@@ -335,4 +335,19 @@ assert server.next_text(at(9, 9, 0)) == "09:30\nDaily\nStandup", server.next_tex
 assert server.next_text(at(9, 9, 40)) == "bis 09:45\nDaily\nStandup"
 assert server.next_text(at(9, 9, 0), 2) == "Di 09:30\nDaily\nStandup"                         # anderer Tag mit Wochentag
 assert server.next_text(at(9, 9, 0), 99) == ""                                                # mehr Tasten als Termine: leer
+
+# /heute, /morgen: ein Satz zum Vorlesen, Uhrzeit zuerst, ganztägig und Feiertag am Ende; Teams ist noch ausgeblendet
+H = server.heute_text
+assert H(date(2026, 11, 5)) == "Heute hast du einen Termin. Um 09:30: Daily Standup. Außerdem ganztägig: Tom Jerry Party.", H(date(2026, 11, 5))  # ohne <>&, ohne Abgesagt
+assert H(date(2026, 11, 14)) == "Heute steht ganztägig an: Rufbereitschaft."                          # nur ganztägig
+assert H(date(2026, 11, 1)) == "Heute steht ganztägig an: Allerheiligen."                             # Feiertag ohne Termine
+assert H(date(2026, 11, 8), "Morgen") == "Morgen hast du keine Termine."
+_ev = server.events  # mehrere Termine: Anzahl vorn, "Danach" ab dem zweiten
+server.events = lambda a, b: {a: [(1, "09:30", "Daily", 0), (1, "14:00", "Review", 0)]}
+assert H(date(2026, 11, 5)) == "Heute hast du 2 Termine. Um 09:30: Daily. Danach um 14:00: Review."
+server.events = _ev
+server.zeit = "bis"
+assert H(date(2026, 11, 9)) == "Heute hast du einen Termin. Von 09:30 bis 09:45: Daily Standup."
+server.zeit = "start"
+assert server.vorlesbar("🎉 Party 🎂🏻 #1 <b>!</b>.") == "Party 1 b ! /b" and server.vorlesbar("👨‍👩‍👧 Familie ❤️") == "Familie"
 print("ok")

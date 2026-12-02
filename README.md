@@ -76,6 +76,7 @@ Settings apply to all browsers at once and are kept in memory only.
 | `/zeit` | event time: start → start–end → duration |
 | `/dark` | dark mode on/off (the PNG stays light) |
 | `/termin`, `/termin/2`, … | next (second, …) event with a time as three short lines, e.g. for a Stream Deck key (see below) |
+| `/heute`, `/morgen` | today's (tomorrow's) events as short German text for text-to-speech, e.g. Home Assistant → Alexa: `Heute hast du einen Termin. Um 09:30: Daily Standup. Außerdem ganztägig: Urlaub.` Timed events first, then all-day events and the public holiday; no location or description |
 | `/cal/1`, `/cal/2`, … | hide/show a calendar, numbered in `ICS_URLS` order (menu "Kalender" from two calendars on) |
 
 ### Next event on a Stream Deck key
