@@ -77,6 +77,7 @@ Settings apply to all browsers at once and are kept in memory only.
 | `/dark` | dark mode on/off (the PNG stays light) |
 | `/termin`, `/termin/2`, … | next (second, …) event with a time as three short lines, e.g. for a Stream Deck key (see below) |
 | `/heute`, `/morgen` | today's (tomorrow's) events as short German text for text-to-speech, e.g. Home Assistant → Alexa: `Heute hast du einen Termin. Um 09:30: Daily Standup. Außerdem ganztägig: Urlaub.` Timed events first, then all-day events and the public holiday; no location or description |
+| `/frei`, `/frei/morgen` | `1` if today (tomorrow) is a day off: weekend, public holiday, or an all-day "Urlaub"/"Gleitzeit" event (not "Zurückn."); otherwise `0`. E.g. for Home Assistant to skip an alarm |
 | `/kalender.ics` | all events as a calendar feed to subscribe to, e.g. from Home Assistant or a phone (see below) |
 | `/cal/1`, `/cal/2`, … | hide/show a calendar, numbered in `ICS_URLS` order (menu "Kalender" from two calendars on) |
 

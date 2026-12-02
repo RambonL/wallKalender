@@ -12,6 +12,7 @@ GET|POST /raster       Woche als Outlook-Raster (Standard, Stunden senkrecht) od
 GET|POST /dark         Dunkelmodus der Webseite an/aus (das E-Ink-Bild bleibt hell)
 GET /termin[/<n>]      nächster (n-ter) Termin mit Uhrzeit als kurzer Text, z. B. für eine Stream-Deck-Taste
 GET /heute, /morgen    Termine des Tages als ein Satz zum Vorlesen, z. B. Home Assistant → Alexa
+GET /frei[/morgen]     "1", wenn heute (morgen) frei ist: Wochenende, Feiertag, ganztägig Urlaub/Gleitzeit; sonst "0"
 GET /kalender.ics      alle Termine wie auf der Webseite plus Feiertage als ICS zum Abonnieren (Home Assistant, ICSx⁵)
 POST /termine          Termin aus dem Formular „+ Termin“ an die Datei TERMINE anhängen; /termine/weg löscht eine Zeile
 GET|POST /cal/<n>      Kalender n (1, 2, … wie in ICS_URLS) aus-/einblenden, auf der Webseite im Menü „Kalender“
@@ -360,6 +361,12 @@ def heute_text(day, wann="Heute"):
     if ganz:
         out.append(f"Außerdem ganztägig: {ganz}.")
     return " ".join(out)
+
+
+def frei_text(day):
+    """"1", wenn day frei ist: Wochenende, Feiertag oder ganztägig Urlaub/Gleitzeit (ohne "Zurückn."), sonst "0".
+    Für Home Assistant, z. B. Wecker überspringen. Urlaub mit Uhrzeit zählt nicht: lieber klingelt der Wecker einmal zu viel."""
+    return "1" if frei(day) or any(urlaub(t) for timed, _, t, _ in events(day, day).get(day, []) if not timed) else "0"
 
 
 def ics_feed(today):
@@ -1034,6 +1041,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(page(today, "kal" in self.path).encode(), "text/html; charset=utf-8")
         elif path.split("/")[0] == "termin" and (path[7:] or "1").isdigit():  # nicht /next, das blättert weiter
             self.reply(next_text(datetime.now(TZ), int(path[7:] or 1)).encode(), "text/plain; charset=utf-8")
+        elif path in ("frei", "frei/morgen"):
+            self.reply(frei_text(today + timedelta(days=int(path == "frei/morgen"))).encode(), "text/plain; charset=utf-8")
         elif path in ("heute", "morgen"):
             self.reply(heute_text(today + timedelta(days=int(path == "morgen")), path.capitalize()).encode(),
                        "text/plain; charset=utf-8")
@@ -1090,7 +1099,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def log_message(self, fmt, *args):
-        if not self.path.startswith(("/state", "/termin", "/heute", "/morgen")):  # Webseite alle 3 s, Stream Deck alle 15 s: nicht ins Log
+        if not self.path.startswith(("/state", "/termin", "/heute", "/morgen", "/frei")):  # Webseite alle 3 s, Stream Deck alle 15 s: nicht ins Log
             super().log_message(fmt, *args)
 
 

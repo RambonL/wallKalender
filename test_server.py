@@ -368,4 +368,13 @@ for farbe, cal in (("#F9A825ff", "#f9a825"), ('red" onclick="x', "Japan")):
     server.ICS_URLS, server.hidden = ["j"], set()
     assert server.events(date(2026, 12, 5), date(2026, 12, 5))[date(2026, 12, 5)] == [(False, "", "Flug", cal)]
 assert 'data-farbe style="--c:#f9a825"' in server.html_items([(False, "", "Flug", "#f9a825")])
+
+# /frei: Wochenende, Feiertag, ganztägig Urlaub/Gleitzeit → "1"; Zurückn. und Urlaub mit Uhrzeit nicht
+server._cals = {"j": icalendar.Calendar.from_ical("BEGIN:VCALENDAR\n" + "".join(
+    f"BEGIN:VEVENT\nUID:{i}\nSUMMARY:{t}\nDTSTART{s}\nDTEND{e}\nEND:VEVENT\n" for i, (t, s, e) in enumerate([
+        ("Gleitzeit", ";VALUE=DATE:20261208", ";VALUE=DATE:20261209"),
+        ("Urlaub, Urlaub Zurückn.", ";VALUE=DATE:20261209", ";VALUE=DATE:20261210"),
+        ("Urlaub beantragen", ":20261210T090000Z", ":20261210T093000Z")])) + "END:VCALENDAR\n")}
+F = lambda d: server.frei_text(date(2026, 12, d))
+assert [F(d) for d in (7, 8, 9, 10, 12, 25)] == ["0", "1", "0", "0", "1", "1"]  # Mo, Gleitzeit, Zurückn., mit Uhrzeit, Sa, Weihnachten
 print("ok")
