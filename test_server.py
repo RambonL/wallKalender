@@ -350,4 +350,14 @@ server.zeit = "bis"
 assert H(date(2026, 11, 9)) == "Heute hast du einen Termin. Von 09:30 bis 09:45: Daily Standup."
 server.zeit = "start"
 assert server.vorlesbar("🎉 Party 🎂🏻 #1 <b>!</b>.") == "Party 1 b ! /b" and server.vorlesbar("👨‍👩‍👧 Familie ❤️") == "Familie"
+
+# /kalender.ics: wie die Webseite (ohne ausgeblendete und abgesagte), Feiertage ganztägig, UIDs eindeutig und stabil
+feed = server.ics_feed(date(2026, 11, 5))
+ics = {(str(e["SUMMARY"]), e.decoded("DTSTART")): e for e in icalendar.Calendar.from_ical(feed).walk("VEVENT")}
+assert ("Allerheiligen", date(2026, 11, 1)) in ics and ("Neujahr", date(2027, 1, 1)) in ics
+assert ("Daily Standup", server.datetime(2026, 11, 9, 8, 30, tzinfo=server.timezone.utc)) in ics          # 09:30 Berlin
+assert ics[("Rufbereitschaft", date(2026, 11, 13))].decoded("DTEND") == date(2026, 11, 17)              # ≥24 h: ganztägig
+assert not any(t in ("Abgesagt", "T9") for t, _ in ics)                                               # abgesagt, Teams aus
+uids = lambda f: [line for line in f.split(b"\r\n") if line.startswith(b"UID:")]
+assert len(set(uids(feed))) == len(uids(feed)) and uids(feed) == uids(server.ics_feed(date(2026, 11, 5)))
 print("ok")

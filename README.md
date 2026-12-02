@@ -77,6 +77,7 @@ Settings apply to all browsers at once and are kept in memory only.
 | `/dark` | dark mode on/off (the PNG stays light) |
 | `/termin`, `/termin/2`, … | next (second, …) event with a time as three short lines, e.g. for a Stream Deck key (see below) |
 | `/heute`, `/morgen` | today's (tomorrow's) events as short German text for text-to-speech, e.g. Home Assistant → Alexa: `Heute hast du einen Termin. Um 09:30: Daily Standup. Außerdem ganztägig: Urlaub.` Timed events first, then all-day events and the public holiday; no location or description |
+| `/kalender.ics` | all events as a calendar feed to subscribe to, e.g. from Home Assistant or a phone (see below) |
 | `/cal/1`, `/cal/2`, … | hide/show a calendar, numbered in `ICS_URLS` order (menu "Kalender" from two calendars on) |
 
 ### Next event on a Stream Deck key
@@ -90,6 +91,19 @@ With [StreamController](https://github.com/StreamController/StreamController) us
 - command `curl -sf http://host:8080/termin`
 - "Display output" on, "Auto run" e.g. 15 seconds, "Detached" off (otherwise the output is dropped)
 - leave the key's own label text empty, it would cover the output
+
+### Subscribe to all events (Home Assistant, phone)
+
+`/kalender.ics` is one calendar with everything the page shows: all calendars except hidden ones, rules from
+`TERMINE`, public holidays as all-day events; cancelled events are left out. It covers 1 month back to 6 months ahead,
+with time, location and description. Recurring events come as single events.
+
+- Home Assistant: add the integration "Remote Calendar" with `http://host:8080/kalender.ics`. Automations with a
+  calendar trigger (e.g. 10 minutes before an event starts) can then send a notification, make an announcement, etc.
+- Android: subscribe with [ICSx⁵](https://icsx5.bitfire.at/); desktop: e.g. Thunderbird.
+
+The client has to reach the server, so this works in your home network (or VPN) only. Outlook or Google can't subscribe,
+their servers would need to fetch the feed from the internet.
 
 ## Settings (`.env`)
 

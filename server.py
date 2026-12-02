@@ -12,6 +12,7 @@ GET|POST /raster       Woche als Outlook-Raster (Standard, Stunden senkrecht) od
 GET|POST /dark         Dunkelmodus der Webseite an/aus (das E-Ink-Bild bleibt hell)
 GET /termin[/<n>]      nächster (n-ter) Termin mit Uhrzeit als kurzer Text, z. B. für eine Stream-Deck-Taste
 GET /heute, /morgen    Termine des Tages als ein Satz zum Vorlesen, z. B. Home Assistant → Alexa
+GET /kalender.ics      alle Termine wie auf der Webseite plus Feiertage als ICS zum Abonnieren (Home Assistant, ICSx⁵)
 POST /termine          Termin aus dem Formular „+ Termin“ an die Datei TERMINE anhängen; /termine/weg löscht eine Zeile
 GET|POST /cal/<n>      Kalender n (1, 2, … wie in ICS_URLS) aus-/einblenden, auf der Webseite im Menü „Kalender“
 GET /state             Ansicht, Wochenende, Verschiebung, Zeitanzeige, Raster, Dunkel, aus-Kalender, Datum, Serverstart; fragt die Webseite alle 3 s ab
@@ -22,6 +23,7 @@ Env: ICS_URLS (Leerzeichen-getrennt), ICS_NAMES (Namen im Menü, gleiche Reihenf
 """
 import calendar
 import functools
+import hashlib
 import io
 import json
 import os
@@ -32,7 +34,7 @@ import time
 import unicodedata
 import urllib.request
 from urllib.parse import parse_qs
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from html import escape, unescape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
@@ -356,6 +358,35 @@ def heute_text(day, wann="Heute"):
     if ganz:
         out.append(f"Außerdem ganztägig: {ganz}.")
     return " ".join(out)
+
+
+def ics_feed(today):
+    """Alle Termine wie auf der Webseite (ohne ausgeblendete und abgesagte, mit Regeln aus TERMINE) plus Feiertage als
+    eine ICS-Datei, 1 Monat zurück bis 6 Monate voraus. Zum Abonnieren, z. B. Home Assistant (Remote Calendar), ICSx⁵.
+    Wiederholungen kommen einzeln; die UID hängt an Kalender, Titel und Beginn, bleibt also zwischen Abrufen gleich."""
+    first, last = today - timedelta(days=31), today + timedelta(days=183)
+    cal = icalendar.Calendar()
+    cal.add("prodid", "-//wallKalender//DE")
+    cal.add("version", "2.0")
+    cal.add("x-wr-calname", "wallKalender")
+    tage = (first + timedelta(days=i) for i in range((last - first).days + 1))
+    frei_tage = [(d, d + timedelta(days=1), True, Titel(feiertage(d.year)[d]), "Feiertag") for d in tage if d in feiertage(d.year)]
+    now = datetime.now(timezone.utc)
+    for s, e, allday, title, name in [*occurrences(first, last), *frei_tage]:
+        if allday and isinstance(s, datetime):  # mehrtägig mit Uhrzeit (Urlaub aus Outlook): wie auf der Webseite ganztägig
+            s, e = s.date(), (e - timedelta(microseconds=1)).date() + timedelta(days=1)
+        ev = icalendar.Event()
+        ev.add("uid", hashlib.sha1(f"{name}|{title}|{s}".encode()).hexdigest() + "@wallkalender")
+        ev.add("dtstamp", now)
+        ev.add("summary", str(title))
+        for key, t in (("dtstart", s), ("dtend", e)):
+            ev.add(key, t.astimezone(timezone.utc) if isinstance(t, datetime) else t)  # UTC: kein VTIMEZONE nötig
+        if title.ort:
+            ev.add("location", title.ort)
+        if title.text:
+            ev.add("description", title.text)
+        cal.add_component(ev)
+    return cal.to_ical()
 
 
 def blocks(days):
@@ -1004,6 +1035,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ("heute", "morgen"):
             self.reply(heute_text(today + timedelta(days=int(path == "morgen")), path.capitalize()).encode(),
                        "text/plain; charset=utf-8")
+        elif path == "kalender.ics":
+            self.reply(ics_feed(today), "text/calendar; charset=utf-8")
         elif path == "state":
             self.reply(state(today).encode(), "text/plain")
         elif path == "icon.png":
